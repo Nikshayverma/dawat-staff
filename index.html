@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dawat staff & salary</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a working tool for a busy restaurant manager — calm, fast, no fuss.
+   IDEA: the paper hajri (attendance) register kept behind the counter, made tappable.
+   PICTURE: the month grid itself, colour-coded cells, sits at the top under the header.
+   COLOUR and TYPE: deep maroon header, saffron accent, white page; Outfit titles, Inter body.
+   LAYOUT: header with month + key figures, tab row, then one working panel. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#141011);--ink:light-dark(#1d1416,#f3ecec);--mut:light-dark(#6d5f62,#b4a5a8);--line:light-dark(#eadfe0,#3a2d30);--card:light-dark(#fbf7f7,#1e1719);--brand:#6b1f2e;--sa:#f2a516;--P:#1f8a4c;--H:#d98a00;--A:#c8372d;--L:#2f6db5;--O:#7a5fa6}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;margin:0;line-height:1.1}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--sa);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--brand);color:#fff;padding:22px max(4vw,16px) 18px}
+.top .row{display:flex;flex-wrap:wrap;gap:14px 24px;align-items:center;justify-content:space-between;max-width:1240px;margin:0 auto}
+.top h1{font-size:clamp(26px,4vw,38px)}
+.top h1 span{color:var(--sa)}
+.mon{display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.1);border-radius:12px;padding:4px}
+.mon button{width:44px;height:44px;border:0;border-radius:9px;background:transparent;color:#fff;font-size:20px}
+.mon button:hover{background:rgba(255,255,255,.15)}
+.mon b{min-width:150px;text-align:center;font-family:Outfit;font-size:19px}
+.figs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;max-width:1240px;margin:18px auto 0}
+.figs div{border-top:1px solid rgba(255,255,255,.25);padding-top:8px}
+.figs small{display:block;color:#f0d9dc;font-size:13px}
+.figs b{font-family:Outfit;font-size:clamp(20px,3vw,28px)}
+@media(max-width:600px){.figs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<header class="top">
+  <div class="row">
+    <h1>Dawat <span>staff & salary</span></h1>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="btn sm hide" id="signOut" style="background:transparent;color:#fff;border-color:rgba(255,255,255,.4)">Sign out</button><div class="mon"><button id="prev" aria-label="Previous month">‹</button><b id="mlabel"></b><button id="next" aria-label="Next month">›</button></div></div>
+  </div>
+  <div class="figs">
+    <div><small>Active staff</small><b class="num" id="fStaff">–</b></div>
+    <div><small>Present today</small><b class="num" id="fToday">–</b></div>
+    <div><small>Advances this month</small><b class="num" id="fAdv">–</b></div>
+    <div><small>Salary payable</small><b class="num" id="fPay">–</b></div>
+  </div>
+</header>
+
+<style>
+.tabs{display:flex;gap:4px;padding:0 max(4vw,16px);border-bottom:1px solid var(--line);max-width:100%;overflow-x:auto;position:sticky;top:0;background:var(--bg);z-index:5}
+.tabs button{border:0;background:none;padding:14px 16px;min-height:48px;font-weight:600;color:var(--mut);border-bottom:3px solid transparent;white-space:nowrap}
+.tabs button[aria-selected=true]{color:var(--ink);border-color:var(--brand)}
+:root[data-theme=dark] .tabs button[aria-selected=true]{border-color:var(--sa)}
+main{max-width:1240px;margin:0 auto;padding:20px max(4vw,16px) 60px}
+.msg{padding:14px 16px;border-radius:12px;background:var(--card);border:1px solid var(--line);color:var(--mut);margin-bottom:16px}
+.msg.err{color:var(--A)}
+.btn{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-weight:600}
+.btn.pri{background:var(--brand);border-color:var(--brand);color:#fff}
+.btn.sm{min-height:36px;padding:0 12px;font-size:14px}
+input,select{min-height:44px;font-size:16px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);width:100%}
+label{display:grid;gap:4px;font-size:14px;color:var(--mut);font-weight:500}
+.hide{display:none!important}
+</style>
+<nav class="tabs" role="tablist">
+  <button data-tab="att" aria-selected="true">Attendance</button>
+  <button data-tab="adv" aria-selected="false">Advances</button>
+  <button data-tab="pay" aria-selected="false">Salary</button>
+  <button data-tab="staff" aria-selected="false">Staff</button>
+</nav>
+<main>
+<div class="msg" id="status">Loading staff register…</div>
+<section id="gate" class="hide" style="max-width:560px">
+  <div class="form" id="gLogin" style="display:none"><h2>Sign in</h2><p class="note" style="margin:0">Use the Google account this register belongs to.</p><button class="btn pri" id="gBtn">Sign in with Google</button></div>
+  <div class="form" id="gSetup" style="display:none"><h2>Connect your Firebase project</h2>
+    <p class="note" style="margin:0">One-time step on this device. In Firebase console → Project settings → Your apps, copy the <b>firebaseConfig</b> block and paste it here.</p>
+    <textarea id="gCfg" rows="9" style="width:100%;font:13px/1.4 ui-monospace,monospace;border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--bg);color:var(--ink)" placeholder="const firebaseConfig = {&#10;  apiKey: &quot;...&quot;,&#10;  authDomain: &quot;...&quot;,&#10;  projectId: &quot;...&quot;,&#10;  ...&#10;};"></textarea>
+    <button class="btn pri" id="gSave">Connect</button></div>
+</section>
+<div id="app">
+
+<style>
+.brush{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}
+.brush span{font-size:14px;color:var(--mut);margin-right:4px}
+.chip{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border-radius:999px;border:2px solid var(--line);background:var(--bg);font-weight:600;font-size:15px}
+.chip i{width:22px;height:22px;border-radius:6px;display:grid;place-items:center;font-style:normal;font-size:12px;color:#fff}
+.chip[aria-pressed=true]{border-color:var(--ink)}
+.grid{border-collapse:separate;border-spacing:0;font-size:13px}
+.grid th,.grid td{padding:0;text-align:center;border-bottom:1px solid var(--line)}
+.grid thead th{font-weight:500;color:var(--mut);padding:6px 0;font-size:12px;line-height:1.2}
+.grid thead th.sun{color:var(--A)}
+.grid thead th.tdy{color:var(--ink);font-weight:700}
+.grid .nm{position:sticky;left:0;background:var(--bg);text-align:left;padding:8px 12px 8px 0;min-width:120px;max-width:170px;z-index:1}
+.grid .nm b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.grid .nm small{color:var(--mut)}
+.cell{width:34px;height:40px;margin:3px 1px;border-radius:7px;border:1px dashed var(--line);background:transparent;font-weight:700;font-size:13px;color:#fff;padding:0}
+.cell.fut{opacity:.45}
+.cell.tdy{border:2px solid var(--ink)}
+.cell[data-v]{border-style:solid;border-color:transparent}
+.cell[data-v=P]{background:var(--P)}.cell[data-v=H]{background:var(--H)}.cell[data-v=A]{background:var(--A)}.cell[data-v=L]{background:var(--L)}.cell[data-v=O]{background:var(--O)}
+.grid .tot{padding:0 8px;font-weight:600;white-space:nowrap}
+.grid .tot.k{color:var(--mut);font-weight:500}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.note{font-size:13px;color:var(--mut);margin-top:10px}
+</style>
+<section id="p-att">
+  <div class="brush" id="brush"></div>
+  <div class="scroll"><table class="grid" id="grid"></table></div>
+  <div class="acts">
+    <button class="btn" id="fillToday">Mark everyone present today</button>
+    <button class="btn" id="fillBlank">Fill blank days till today as present</button>
+  </div>
+  <p class="note">Pick a mark above, then tap the days. Tap a day again with the same mark to clear it. Present, paid leave and holiday/off are paid; half day pays half; absent and blank days are not paid.</p>
+</section>
+
+<style>
+.two{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:28px;align-items:start}
+@media(max-width:800px){.two{grid-template-columns:minmax(0,1fr)}}
+.form{display:grid;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+.form h2{font-size:20px}
+.list{width:100%;border-collapse:collapse}
+.list th{text-align:left;font-size:13px;color:var(--mut);font-weight:500;padding:8px 10px;border-bottom:1px solid var(--line)}
+.list td{padding:10px;border-bottom:1px solid var(--line);vertical-align:middle}
+.list .r{text-align:right}
+.list tfoot td{font-weight:700;border-bottom:0}
+.empty{color:var(--mut);padding:18px 0}
+.x{border:0;background:none;color:var(--mut);min-width:44px;min-height:44px;font-size:14px}
+.x:hover{color:var(--A)}
+</style>
+<section id="p-adv" class="hide">
+  <div class="two">
+    <form class="form" id="advForm">
+      <h2>Give an advance</h2>
+      <label>Staff<select id="aStaff" required></select></label>
+      <label>Amount (₹)<input id="aAmt" type="number" min="1" step="1" inputmode="numeric" required></label>
+      <label>Date<input id="aDate" type="date" required></label>
+      <label>Note<input id="aNote" placeholder="Optional, e.g. medical, festival"></label>
+      <button class="btn pri" type="submit">Save advance</button>
+      <p class="note" style="margin:0">It is cut from the salary of the month it was given.</p>
+    </form>
+    <div>
+      <h2 style="font-size:22px;margin-bottom:10px" id="advTitle">Advances</h2>
+      <div class="scroll"><table class="list stack" id="advList"></table></div>
+    </div>
+  </div>
+</section>
+
+<style>
+.paybar{display:flex;flex-wrap:wrap;gap:12px;align-items:end;justify-content:space-between;margin-bottom:16px}
+.paybar label{max-width:280px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:16px}
+.slip{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;display:grid;gap:10px}
+.slip.paid{border-color:var(--P)}
+.slip header{display:flex;justify-content:space-between;gap:10px;align-items:start}
+.slip h3{font-size:20px}
+.slip header small{color:var(--mut)}
+.tag{font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px;background:var(--line);white-space:nowrap}
+.tag.ok{background:var(--P);color:#fff}
+.cnt{display:flex;flex-wrap:wrap;gap:6px}
+.cnt span{font-size:12px;font-weight:600;padding:3px 8px;border-radius:6px;color:#fff}
+.ln{display:flex;justify-content:space-between;gap:10px;font-size:15px}
+.ln span:first-child{color:var(--mut)}
+.ln input{width:110px;min-height:38px;text-align:right}
+.net{display:flex;justify-content:space-between;align-items:baseline;border-top:2px solid var(--ink);padding-top:10px}
+.net b{font-family:Outfit;font-size:30px}
+.warn{font-size:13px;color:var(--H);font-weight:500}
+.slip .acts{margin-top:2px}
+</style>
+<section id="p-pay" class="hide">
+  <div class="paybar">
+    <label>Per-day rate
+      <select id="basis"><option value="month">Salary ÷ days in the month</option><option value="30">Salary ÷ 30 (fixed)</option></select>
+    </label>
+    <button class="btn" id="copyAll">Copy salary sheet</button>
+  </div>
+  <div class="cards" id="cards"></div>
+</section>
+
+<section id="p-staff" class="hide">
+  <div class="two">
+    <form class="form" id="stForm">
+      <h2 id="stH">Add staff</h2>
+      <label>Name<input id="sName" required maxlength="60"></label>
+      <label>Role<input id="sRole" placeholder="Cook, waiter, helper…" maxlength="40"></label>
+      <label>Monthly salary (₹)<input id="sSal" type="number" min="0" step="1" inputmode="numeric" required></label>
+      <label>Phone<input id="sPhone" type="tel" maxlength="20"></label>
+      <label>Joining date<input id="sJoin" type="date"></label>
+      <div class="acts" style="margin:0"><button class="btn pri" type="submit">Save</button><button class="btn hide" type="button" id="stCancel">Cancel</button></div>
+    </form>
+    <div>
+      <h2 style="font-size:22px;margin-bottom:10px">Staff list</h2>
+      <div class="scroll"><table class="list stack" id="stList"></table></div>
+    </div>
+  </div>
+</section>
+</div>
+</main>
+
+<style>
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;padding:16px;z-index:20}
+.dlg{background:var(--bg);border-radius:16px;padding:22px;max-width:420px;width:100%;display:grid;gap:14px}
+.dlg textarea{width:100%;min-height:200px;font:14px/1.45 ui-monospace,monospace;border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--card);color:var(--ink)}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:10px;font-weight:600;z-index:30}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}.list .r{text-align:start}}
+</style>
+<div class="ov hide" id="ov"><div class="dlg" id="dlg"></div></div>
+<div class="toast hide" id="toast"></div>
+
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;const t=c.closest('table');c.dataset.l=(t.tHead&&t.tHead.rows[0].cells[i]?.textContent)||''}}).observe(document,{childList:true,subtree:true})</script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const rs=n=>'₹'+Math.round(n).toLocaleString('en-IN');
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const now=new Date();
+const todayStr=`${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}`;
+let month=todayStr.slice(0,7);
+const ST={P:{l:'Present',v:1},H:{l:'Half day',v:.5},A:{l:'Absent',v:0},L:{l:'Paid leave',v:1},O:{l:'Holiday / off',v:1}};
+const S={staff:[],att:{},adv:[],pay:{},cfg:{basis:'month'}};
+let brush='P',tab='att',db=null,edit=null,unAtt=null,unPay=null;
+const pendAtt={},timers={};
+
+const dim=m=>{const[y,mo]=m.split('-').map(Number);return new Date(y,mo,0).getDate()};
+const mName=m=>{const[y,mo]=m.split('-').map(Number);return new Date(y,mo-1,1).toLocaleDateString('en-IN',{month:'long',year:'numeric'})};
+const shift=(m,d)=>{const[y,mo]=m.split('-').map(Number);const t=new Date(y,mo-1+d,1);return `${t.getFullYear()}-${pad(t.getMonth()+1)}`};
+const active=()=>S.staff.filter(s=>s.active!==false).sort((a,b)=>a.name.localeCompare(b.name));
+const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.remove('hide');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.add('hide'),1800)};
+const status=(t,err)=>{const e=$('#status');if(!t){e.classList.add('hide');return}e.textContent=t;e.classList.remove('hide');e.classList.toggle('err',!!err)};
+
+function ask(html,onOk,okLabel='Yes'){
+  $('#dlg').innerHTML=html+`<div class="acts" style="margin:0"><button class="btn pri" id="dOk">${esc(okLabel)}</button><button class="btn" id="dNo">Cancel</button></div>`;
+  $('#ov').classList.remove('hide');
+  $('#dNo').onclick=()=>$('#ov').classList.add('hide');
+  $('#dOk').onclick=()=>{$('#ov').classList.add('hide');onOk&&onOk()};
+}
+function showText(title,text){
+  $('#dlg').innerHTML=`<h2 style="font-size:20px">${esc(title)}</h2><textarea readonly id="dTxt"></textarea><div class="acts" style="margin:0"><button class="btn pri" id="dCopy">Copy</button><button class="btn" id="dNo">Close</button></div>`;
+  $('#dTxt').value=text;$('#ov').classList.remove('hide');
+  $('#dNo').onclick=()=>$('#ov').classList.add('hide');
+  $('#dCopy').onclick=()=>{navigator.clipboard?.writeText(text).then(()=>toast('Copied — paste in WhatsApp'),()=>{$('#dTxt').select();toast('Select and copy the text')})};
+}
+
+/* salary maths */
+function calc(s,m=month){
+  const days=S.att[s.id]||{},n=dim(m),c={P:0,H:0,A:0,L:0,O:0};let blank=0;
+  const lastDay=m<todayStr.slice(0,7)?n:m===todayStr.slice(0,7)?now.getDate():0;
+  for(let d=1;d<=n;d++){const v=days[d];if(v&&c[v]!==undefined)c[v]++;else if(d<=lastDay&&!(s.join&&`${m}-${pad(d)}`<s.join))blank++}
+  const basis=S.cfg.basis==='30'?30:n,sal=+s.salary||0,rate=sal/basis;
+  const paidDays=Math.min(c.P+c.L+c.O+c.H*.5,basis);
+  const earned=paidDays*rate;
+  const advs=S.adv.filter(a=>a.staff===s.id&&a.month===m);
+  const adv=advs.reduce((t,a)=>t+(+a.amount||0),0);
+  const p=S.pay[s.id]||{},bonus=+p.bonus||0,ded=+p.ded||0;
+  return{c,blank,basis,rate,paidDays,earned,adv,advs,bonus,ded,net:Math.round(earned+bonus-adv-ded),paid:!!p.paid,paidOn:p.paidOn||''};
+}
+
+/* rendering */
+function renderHead(){
+  $('#mlabel').textContent=mName(month);
+  const a=active();$('#fStaff').textContent=a.length;
+  const tm=todayStr.slice(0,7),td=now.getDate();
+  $('#fToday').textContent=month===tm?`${a.filter(s=>['P','H'].includes((S.att[s.id]||{})[td])).length} / ${a.length}`:'—';
+  $('#fAdv').textContent=rs(S.adv.filter(x=>x.month===month).reduce((t,x)=>t+(+x.amount||0),0));
+  $('#fPay').textContent=rs(a.reduce((t,s)=>t+Math.max(0,calc(s).net),0));
+}
+function renderBrush(){
+  $('#brush').innerHTML='<span>Mark:</span>'+Object.entries(ST).map(([k,o])=>`<button class="chip" data-b="${k}" aria-pressed="${brush===k}"><i style="background:var(--${k})">${k}</i>${o.l}</button>`).join('');
+}
+function renderAtt(){
+  const n=dim(month),[y,mo]=month.split('-').map(Number),a=active(),tm=todayStr.slice(0,7);
+  if(!a.length){$('#grid').innerHTML=`<tr><td class="empty" style="text-align:left">No staff yet. Add them in the Staff tab with their monthly salary.</td></tr>`;return}
+  let h='<thead><tr><th class="nm">Staff</th>';
+  for(let d=1;d<=n;d++){const wd=new Date(y,mo-1,d).getDay();h+=`<th class="${wd===0?'sun':''} ${month===tm&&d===now.getDate()?'tdy':''}">${'SMTWTFS'[wd]}<br>${d}</th>`}
+  h+='<th class="tot">Paid days</th><th class="tot k">Blank</th></tr></thead><tbody>';
+  for(const s of a){
+    const days=S.att[s.id]||{},r=calc(s);
+    h+=`<tr><td class="nm"><b>${esc(s.name)}</b><small>${esc(s.role||'')}</small></td>`;
+    for(let d=1;d<=n;d++){
+      const ds=`${month}-${pad(d)}`,v=days[d];
+      h+=`<td><button class="cell ${ds>todayStr?'fut':''} ${ds===todayStr?'tdy':''}" data-s="${esc(s.id)}" data-d="${d}" ${v?`data-v="${esc(v)}"`:''} aria-label="${esc(s.name)} ${d}: ${v?ST[v]?.l||v:'blank'}">${v?esc(v):''}</button></td>`;
+    }
+    h+=`<td class="tot num">${r.paidDays}</td><td class="tot k num">${r.blank||''}</td></tr>`;
+  }
+  $('#grid').innerHTML=h+'</tbody>';
+}
+function renderAdv(){
+  const a=active();
+  $('#aStaff').innerHTML=a.map(s=>`<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('')||'<option value="">Add staff first</option>';
+  if(!$('#aDate').value)$('#aDate').value=todayStr;
+  $('#advTitle').textContent='Advances — '+mName(month);
+  const list=S.adv.filter(x=>x.month===month).sort((p,q)=>p.date<q.date?1:-1);
+  const nm=id=>S.staff.find(s=>s.id===id)?.name||'(removed)';
+  if(!list.length){$('#advList').innerHTML='<tr><td class="empty">No advances this month.</td></tr>';return}
+  $('#advList').innerHTML='<thead><tr><th>Date</th><th>Staff</th><th>Note</th><th class="r">Amount</th><th></th></tr></thead><tbody>'+
+    list.map(x=>`<tr><td class="num">${esc(x.date.split('-').reverse().join('/'))}</td><td>${esc(nm(x.staff))}</td><td>${esc(x.note||'')}</td><td class="r num">${rs(+x.amount||0)}</td><td><button class="x" data-dadv="${esc(x.id)}">Delete</button></td></tr>`).join('')+
+    `</tbody><tfoot><tr><td></td><td>Total</td><td></td><td class="r num">${rs(list.reduce((t,x)=>t+(+x.amount||0),0))}</td><td></td></tr></tfoot>`;
+}
+function renderPay(){
+  $('#basis').value=S.cfg.basis==='30'?'30':'month';
+  const a=active();
+  if(!a.length){$('#cards').innerHTML='<p class="empty">No staff yet.</p>';return}
+  $('#cards').innerHTML=a.map(s=>{const r=calc(s);return `<article class="slip ${r.paid?'paid':''}">
+    <header><div><h3>${esc(s.name)}</h3><small>${esc(s.role||'Staff')} · ${rs(+s.salary||0)}/month · ${rs(r.rate)}/day</small></div><span class="tag ${r.paid?'ok':''}">${r.paid?'Paid '+esc(r.paidOn.split('-').reverse().join('/')):'Not paid'}</span></header>
+    <div class="cnt">${Object.keys(ST).map(k=>`<span style="background:var(--${k})">${ST[k].l} ${r.c[k]}</span>`).join('')}</div>
+    ${r.blank?`<div class="warn">${r.blank} day${r.blank>1?'s':''} not marked yet — counted as unpaid</div>`:''}
+    <div class="ln"><span>Paid days</span><span class="num">${r.paidDays} of ${r.basis}</span></div>
+    <div class="ln"><span>Earned salary</span><span class="num">${rs(r.earned)}</span></div>
+    <div class="ln"><span>+ Bonus / overtime</span><input type="number" min="0" step="1" inputmode="numeric" data-pf="bonus" data-s="${esc(s.id)}" value="${r.bonus||''}" placeholder="0"></div>
+    <div class="ln"><span>− Advances (${r.advs.length})</span><span class="num">${rs(r.adv)}</span></div>
+    <div class="ln"><span>− Other deduction</span><input type="number" min="0" step="1" inputmode="numeric" data-pf="ded" data-s="${esc(s.id)}" value="${r.ded||''}" placeholder="0"></div>
+    <div class="net"><span>${r.net<0?'Balance due from staff':'Net payable'}</span><b class="num">${rs(Math.abs(r.net))}</b></div>
+    <div class="acts"><button class="btn sm ${r.paid?'':'pri'}" data-paid="${esc(s.id)}">${r.paid?'Undo paid':'Mark as paid'}</button><button class="btn sm" data-slip="${esc(s.id)}">Payslip text</button></div>
+  </article>`}).join('');
+}
+function renderStaff(){
+  const all=[...S.staff].sort((a,b)=>(a.active===false)-(b.active===false)||a.name.localeCompare(b.name));
+  if(!all.length){$('#stList').innerHTML='<tr><td class="empty">No staff added yet.</td></tr>';return}
+  $('#stList').innerHTML='<thead><tr><th>Name</th><th>Role</th><th class="r">Salary</th><th>Phone</th><th></th></tr></thead><tbody>'+
+    all.map(s=>`<tr style="${s.active===false?'opacity:.5':''}"><td><b>${esc(s.name)}</b>${s.active===false?' (left)':''}</td><td>${esc(s.role||'')}</td><td class="r num">${rs(+s.salary||0)}</td><td class="num">${esc(s.phone||'')}</td><td><button class="x" data-ed="${esc(s.id)}">Edit</button>${s.active===false?`<button class="x" data-on="${esc(s.id)}">Bring back</button>`:`<button class="x" data-off="${esc(s.id)}">Left job</button>`}</td></tr>`).join('')+'</tbody>';
+}
+function render(){
+  renderHead();
+  if(tab==='att')renderAtt();else if(tab==='adv')renderAdv();else if(tab==='pay')renderPay();else renderStaff();
+}
+
+/* slip text */
+function slipText(s){
+  const r=calc(s);
+  return `DAWAT RESTAURANT — Salary ${mName(month)}\n${s.name}${s.role?' ('+s.role+')':''}\nMonthly salary: ${rs(+s.salary||0)} (${rs(r.rate)}/day)\nPresent ${r.c.P}, Half day ${r.c.H}, Absent ${r.c.A}, Paid leave ${r.c.L}, Holiday ${r.c.O}${r.blank?', Not marked '+r.blank:''}\nPaid days: ${r.paidDays} of ${r.basis}\nEarned: ${rs(r.earned)}\n${r.bonus?'Bonus/OT: +'+rs(r.bonus)+'\n':''}${r.adv?'Advance: −'+rs(r.adv)+'\n':''}${r.ded?'Other deduction: −'+rs(r.ded)+'\n':''}${r.net<0?'Balance due from staff':'Net payable'}: ${rs(Math.abs(r.net))}${r.paid?'\nPaid on '+r.paidOn.split('-').reverse().join('/'):''}`;
+}
+
+/* writes */
+const col=n=>db.collection(n);
+function saveAtt(sid){
+  pendAtt[sid]=true;clearTimeout(timers[sid]);
+  timers[sid]=setTimeout(()=>{const days={...(S.att[sid]||{})};const m=month;
+    col('att').doc(m+'_'+sid).set({id:m+'_'+sid,month:m,staff:sid,days}).then(()=>{delete pendAtt[sid]}).catch(e=>{delete pendAtt[sid];status('Could not save attendance: '+e.message,true)})},500);
+}
+function savePay(sid,patch){
+  const cur={...(S.pay[sid]||{}),...patch};S.pay[sid]=cur;
+  col('pay').doc(month+'_'+sid).set({...cur,id:month+'_'+sid,month,staff:sid}).catch(e=>status('Could not save: '+e.message,true));
+}
+
+/* subscriptions */
+function subMonth(){
+  if(!db)return;
+  unAtt&&unAtt();unPay&&unPay();S.att={};S.pay={};
+  unAtt=col('att').where('month','==',month).onSnapshot(q=>{const nx={};q.docs.forEach(d=>{const x=d.data();nx[x.staff]={...(x.days||{})}});for(const k in pendAtt)nx[k]=S.att[k];S.att=nx;render()},e=>status('Could not load attendance: '+e.message,true));
+  unPay=col('pay').where('month','==',month).onSnapshot(q=>{S.pay={};q.docs.forEach(d=>{const x=d.data();S.pay[x.staff]={...x}});render()},e=>status('Could not load salary: '+e.message,true));
+}
+/* Firebase: paste your config between the braces to bake it in, or leave null and paste it in the page once per device */
+const FIREBASE_CONFIG=null;
+const CFG_KEY='dawat-fb-config';
+function readCfg(){if(FIREBASE_CONFIG)return FIREBASE_CONFIG;try{return JSON.parse(localStorage.getItem(CFG_KEY))}catch(e){return null}}
+function parseCfg(t){const a=t.indexOf('{'),b=t.lastIndexOf('}');if(a<0||b<a)return null;
+  let j=t.slice(a,b+1).replace(/^\s*\/\/.*$/gm,'').replace(/([{,]\s*)([A-Za-z_]\w*)\s*:/g,'$1"$2":').replace(/'/g,'"').replace(/,\s*}/g,'}');
+  try{const c=JSON.parse(j);return c.apiKey&&c.projectId?c:null}catch(e){return null}}
+function gate(which){$('#gate').classList.toggle('hide',!which);$('#app').classList.toggle('hide',!!which);
+  $('#gLogin').style.display=which==='login'?'grid':'none';$('#gSetup').style.display=which==='setup'?'grid':'none'}
+let started=false;
+function boot(){
+  if(typeof firebase==='undefined'){status('Could not load Firebase. Check the internet connection and reload.',true);return}
+  const cfg=readCfg();if(!cfg){status('');gate('setup');return}
+  try{firebase.initializeApp(cfg)}catch(e){status('Firebase settings look wrong: '+e.message,true);gate('setup');return}
+  firebase.auth().onAuthStateChanged(u=>{
+    if(!u){status('');gate('login');$('#signOut').classList.add('hide');return}
+    gate(null);$('#signOut').classList.remove('hide');$('#signOut').title=u.email||'';
+    if(!started){started=true;start()}
+  });
+}
+function start(){
+  status('Loading staff register…');
+  db=firebase.firestore();
+  try{db.enablePersistence({synchronizeTabs:true}).catch(()=>{})}catch(e){}
+  const tm=setTimeout(()=>status('Still connecting… check the internet.',true),10000);
+  const fail=what=>e=>{clearTimeout(tm);status(e&&e.code==='permission-denied'?'This Google account is not allowed to use this register. Sign out and use the owner account.':'Could not load '+what+': '+(e&&e.message),true)};
+  col('staff').onSnapshot(q=>{clearTimeout(tm);status('');S.staff=q.docs.map(d=>({...d.data()}));render()},fail('staff'));
+  col('adv').onSnapshot(q=>{S.adv=q.docs.map(d=>({...d.data()}));render()},fail('advances'));
+  db.doc('config/main').onSnapshot(s=>{if(s.exists)S.cfg={...S.cfg,...s.data()};render()},()=>{});
+  subMonth();
+}
+$('#gBtn').onclick=()=>{firebase.auth().signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(e=>status('Sign-in failed: '+e.message,true))};
+$('#gSave').onclick=()=>{const c=parseCfg($('#gCfg').value);if(!c){toast('Could not read that — paste the whole firebaseConfig block');return}
+  try{localStorage.setItem(CFG_KEY,JSON.stringify(c))}catch(e){}location.reload()};
+$('#signOut').onclick=()=>firebase.auth().signOut().then(()=>location.reload());
+
+/* events */
+document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(!b)return;tab=b.dataset.tab;
+  document.querySelectorAll('.tabs button').forEach(x=>x.setAttribute('aria-selected',x===b));
+  ['att','adv','pay','staff'].forEach(t=>$('#p-'+t).classList.toggle('hide',t!==tab));render()});
+$('#prev').onclick=()=>{month=shift(month,-1);subMonth();render()};
+$('#next').onclick=()=>{month=shift(month,1);subMonth();render()};
+$('#brush').addEventListener('click',e=>{const b=e.target.closest('[data-b]');if(!b)return;brush=b.dataset.b;renderBrush()});
+$('#grid').addEventListener('click',e=>{const b=e.target.closest('.cell');if(!b||!db)return;
+  const sid=b.dataset.s,d=b.dataset.d,days=S.att[sid]={...(S.att[sid]||{})};
+  if(days[d]===brush)delete days[d];else days[d]=brush;saveAtt(sid);render()});
+$('#fillToday').onclick=()=>{if(month!==todayStr.slice(0,7)){toast('Go to the current month first');return}
+  const d=String(now.getDate());active().forEach(s=>{const days=S.att[s.id]={...(S.att[s.id]||{})};if(!days[d]){days[d]='P';saveAtt(s.id)}});render();toast('Blank staff marked present today')};
+$('#fillBlank').onclick=()=>{const last=month<todayStr.slice(0,7)?dim(month):month===todayStr.slice(0,7)?now.getDate():0;
+  if(!last){toast('This month has not started yet');return}
+  ask(`<h2 style="font-size:20px">Fill blank days?</h2><p style="margin:0">Every blank day from the 1st to the ${last}${last===1?'st':'th'} of ${esc(mName(month))} will be marked <b>Present</b> for all staff (after their joining date). Days already marked stay as they are.</p>`,()=>{
+    active().forEach(s=>{const days=S.att[s.id]={...(S.att[s.id]||{})};let ch=false;for(let d=1;d<=last;d++){if(s.join&&`${month}-${pad(d)}`<s.join)continue;if(!days[d]){days[d]='P';ch=true}}if(ch)saveAtt(s.id)});render();toast('Done')},'Fill as present')};
+
+$('#advForm').addEventListener('submit',e=>{e.preventDefault();if(!db)return;const staff=$('#aStaff').value,amount=Math.round(+$('#aAmt').value),date=$('#aDate').value;
+  if(!staff||!amount||!date)return;const id=uid();
+  col('adv').doc(id).set({id,staff,amount,date,month:date.slice(0,7),note:$('#aNote').value.trim()}).then(()=>{toast('Advance saved');$('#aAmt').value='';$('#aNote').value=''}).catch(er=>status('Could not save: '+er.message,true))});
+$('#advList').addEventListener('click',e=>{const b=e.target.closest('[data-dadv]');if(!b)return;const x=S.adv.find(a=>a.id===b.dataset.dadv);
+  ask(`<h2 style="font-size:20px">Delete this advance?</h2><p style="margin:0">${rs(+x.amount||0)} on ${esc(x.date.split('-').reverse().join('/'))}</p>`,()=>col('adv').doc(x.id).delete(),'Delete')});
+
+$('#basis').onchange=e=>{S.cfg.basis=e.target.value;db&&db.doc('config/main').set({...S.cfg});render()};
+$('#cards').addEventListener('change',e=>{const i=e.target.closest('[data-pf]');if(!i)return;savePay(i.dataset.s,{[i.dataset.pf]:Math.max(0,Math.round(+i.value||0))});render()});
+$('#cards').addEventListener('click',e=>{const p=e.target.closest('[data-paid]'),sl=e.target.closest('[data-slip]');
+  if(p){const sid=p.dataset.paid,cur=S.pay[sid]||{};savePay(sid,cur.paid?{paid:false,paidOn:''}:{paid:true,paidOn:todayStr});render()}
+  if(sl){const s=S.staff.find(x=>x.id===sl.dataset.slip);showText('Payslip — '+s.name,slipText(s))}});
+$('#copyAll').onclick=()=>{const a=active();let tot=0;const lines=a.map(s=>{const r=calc(s);tot+=Math.max(0,r.net);return `${s.name}: ${r.paidDays} days, earned ${rs(r.earned)}${r.adv?', advance −'+rs(r.adv):''}${r.bonus?', bonus +'+rs(r.bonus):''}${r.ded?', other −'+rs(r.ded):''} → ${r.net<0?'due from staff '+rs(-r.net):rs(r.net)}${r.paid?' (paid)':''}`});
+  showText('Salary sheet — '+mName(month),`DAWAT RESTAURANT — Salary ${mName(month)}\n\n${lines.join('\n')}\n\nTotal payable: ${rs(tot)}`)};
+
+function resetForm(){edit=null;$('#stForm').reset();$('#stH').textContent='Add staff';$('#stCancel').classList.add('hide')}
+$('#stCancel').onclick=resetForm;
+$('#stForm').addEventListener('submit',e=>{e.preventDefault();if(!db)return;const id=edit||uid();const old=S.staff.find(s=>s.id===id)||{};
+  const rec={...old,id,name:$('#sName').value.trim(),role:$('#sRole').value.trim(),salary:Math.round(+$('#sSal').value||0),phone:$('#sPhone').value.trim(),join:$('#sJoin').value,active:old.active!==false};
+  if(!rec.name)return;col('staff').doc(id).set(rec).then(()=>{toast(edit?'Updated':'Staff added');resetForm()}).catch(er=>status('Could not save: '+er.message,true))});
+$('#stList').addEventListener('click',e=>{const ed=e.target.closest('[data-ed]'),off=e.target.closest('[data-off]'),on=e.target.closest('[data-on]');
+  if(ed){const s=S.staff.find(x=>x.id===ed.dataset.ed);edit=s.id;$('#sName').value=s.name;$('#sRole').value=s.role||'';$('#sSal').value=s.salary||'';$('#sPhone').value=s.phone||'';$('#sJoin').value=s.join||'';$('#stH').textContent='Edit '+s.name;$('#stCancel').classList.remove('hide');$('#sName').focus()}
+  if(off){const s=S.staff.find(x=>x.id===off.dataset.off);ask(`<h2 style="font-size:20px">${esc(s.name)} left the job?</h2><p style="margin:0">They will be hidden from attendance and salary. Their old records are kept, and you can bring them back any time.</p>`,()=>col('staff').doc(s.id).set({...s,active:false}),'Yes, hide')}
+  if(on){const s=S.staff.find(x=>x.id===on.dataset.on);col('staff').doc(s.id).set({...s,active:true})}});
+
+renderBrush();render();boot();
+}
+</script>
+</body>
+</html>

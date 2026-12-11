@@ -45,7 +45,7 @@ button{cursor:pointer}
 <header class="top">
   <div class="row">
     <h1>Dawat <span>staff & salary</span></h1>
-    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="btn sm hide" id="signOut" style="background:transparent;color:#fff;border-color:rgba(255,255,255,.4)">Sign out</button><div class="mon"><button id="prev" aria-label="Previous month">‹</button><b id="mlabel"></b><button id="next" aria-label="Next month">›</button></div></div>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="btn sm hide" id="lockBtn" style="background:transparent;color:#fff;border-color:rgba(255,255,255,.4)">Lock</button><div class="mon"><button id="prev" aria-label="Previous month">‹</button><b id="mlabel"></b><button id="next" aria-label="Next month">›</button></div></div>
   </div>
   <div class="figs">
     <div><small>Active staff</small><b class="num" id="fStaff">–</b></div>
@@ -79,7 +79,11 @@ label{display:grid;gap:4px;font-size:14px;color:var(--mut);font-weight:500}
 <main>
 <div class="msg" id="status">Loading staff register…</div>
 <section id="gate" class="hide" style="max-width:560px">
-  <div class="form" id="gLogin" style="display:none"><h2>Sign in</h2><p class="note" style="margin:0">Use the Google account this register belongs to.</p><button class="btn pri" id="gBtn">Sign in with Google</button></div>
+  <form class="form" id="gPin" style="display:none"><h2>Enter PIN</h2>
+    <p class="note" style="margin:0">Type the register PIN. Opening it for the first time? Choose a PIN of at least 6 digits — you will be asked to confirm it.</p>
+    <label>PIN<input id="pin" type="password" inputmode="numeric" autocomplete="current-password" minlength="4" maxlength="20" required></label>
+    <button class="btn pri" type="submit" id="pinBtn">Unlock</button>
+  </form>
   <div class="form" id="gSetup" style="display:none"><h2>Connect your Firebase project</h2>
     <p class="note" style="margin:0">One-time step on this device. In Firebase console → Project settings → Your apps, copy the <b>firebaseConfig</b> block and paste it here.</p>
     <textarea id="gCfg" rows="9" style="width:100%;font:13px/1.4 ui-monospace,monospace;border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--bg);color:var(--ink)" placeholder="const firebaseConfig = {&#10;  apiKey: &quot;...&quot;,&#10;  authDomain: &quot;...&quot;,&#10;  projectId: &quot;...&quot;,&#10;  ...&#10;};"></textarea>
@@ -342,7 +346,7 @@ function slipText(s){
 }
 
 /* writes */
-const col=n=>db.collection(n);
+let base=null;const col=n=>base.collection(n);
 function saveAtt(sid){
   pendAtt[sid]=true;clearTimeout(timers[sid]);
   timers[sid]=setTimeout(()=>{const days={...(S.att[sid]||{})};const m=month;
@@ -368,25 +372,51 @@ function parseCfg(t){const a=t.indexOf('{'),b=t.lastIndexOf('}');if(a<0||b<a)ret
   let j=t.slice(a,b+1).replace(/^\s*\/\/.*$/gm,'').replace(/([{,]\s*)([A-Za-z_]\w*)\s*:/g,'$1"$2":').replace(/'/g,'"').replace(/,\s*}/g,'}');
   try{const c=JSON.parse(j);return c.apiKey&&c.projectId?c:null}catch(e){return null}}
 function gate(which){$('#gate').classList.toggle('hide',!which);$('#app').classList.toggle('hide',!!which);
-  $('#gLogin').style.display=which==='login'?'grid':'none';$('#gSetup').style.display=which==='setup'?'grid':'none'}
-let started=false;
+  $('#gPin').style.display=which==='pin'?'grid':'none';$('#gSetup').style.display=which==='setup'?'grid':'none'}
+const KEY_STORE='dawat-key';
+async function pinKey(pin){
+  const enc=new TextEncoder();
+  const k=await crypto.subtle.importKey('raw',enc.encode(pin),'PBKDF2',false,['deriveBits']);
+  const bits=await crypto.subtle.deriveBits({name:'PBKDF2',salt:enc.encode('dawat-staff-register-v1'),iterations:200000,hash:'SHA-256'},k,256);
+  return [...new Uint8Array(bits)].map(b=>b.toString(16).padStart(2,'0')).join('');
+}
 function boot(){
   if(typeof firebase==='undefined'){status('Could not load Firebase. Check the internet connection and reload.',true);return}
   const cfg=readCfg();if(!cfg){status('');gate('setup');return}
   try{firebase.initializeApp(cfg)}catch(e){status('Firebase settings look wrong: '+e.message,true);gate('setup');return}
-  status('');gate(null);start();
+  db=firebase.firestore();
+  let saved=null;try{saved=localStorage.getItem(KEY_STORE)}catch(e){}
+  if(saved&&/^[0-9a-f]{64}$/.test(saved)){base=db.collection('d').doc(saved);status('');gate(null);start()}
+  else{status('');gate('pin');setTimeout(()=>$('#pin').focus(),50)}
 }
 function start(){
-  status('Loading staff register…');
-  db=firebase.firestore();
-  try{db.enablePersistence({synchronizeTabs:true}).catch(()=>{})}catch(e){}
+  status('Loading staff register…');$('#lockBtn').classList.remove('hide');
   const tm=setTimeout(()=>status('Still connecting… check the internet.',true),10000);
   const fail=what=>e=>{clearTimeout(tm);status(e&&e.code==='permission-denied'?'The database refused access. Check the Firestore rules.':'Could not load '+what+': '+(e&&e.message),true)};
   col('staff').onSnapshot(q=>{clearTimeout(tm);status('');S.staff=q.docs.map(d=>({...d.data()}));render()},fail('staff'));
   col('adv').onSnapshot(q=>{S.adv=q.docs.map(d=>({...d.data()}));render()},fail('advances'));
-  db.doc('config/main').onSnapshot(s=>{if(s.exists)S.cfg={...S.cfg,...s.data()};render()},()=>{});
+  col('config').doc('main').onSnapshot(s=>{if(s.exists)S.cfg={...S.cfg,...s.data()};render()},()=>{});
   subMonth();
 }
+function unlockWith(key){try{localStorage.setItem(KEY_STORE,key)}catch(e){}base=db.collection('d').doc(key);$('#pin').value='';gate(null);start()}
+$('#gPin').addEventListener('submit',async e=>{e.preventDefault();const pin=$('#pin').value.trim();
+  if(pin.length<4){toast('PIN must be at least 4 digits');return}
+  const btn=$('#pinBtn');btn.disabled=true;btn.textContent='Checking…';
+  try{
+    const key=await pinKey(pin);
+    const snap=await db.collection('d').doc(key).collection('config').doc('main').get();
+    if(snap.exists){unlockWith(key);return}
+    $('#dlg').innerHTML=`<h2 style="font-size:20px">No register for this PIN</h2><p style="margin:0">If you typed it wrong, cancel and try again. To start a new register with this PIN, type the PIN again.</p><label>Confirm PIN<input id="pin2" type="password" inputmode="numeric"></label><div class="acts" style="margin:0"><button class="btn pri" id="dOk">Create register</button><button class="btn" id="dNo">Cancel</button></div>`;
+    $('#ov').classList.remove('hide');$('#pin2').focus();
+    $('#dNo').onclick=()=>{$('#ov').classList.add('hide');$('#pin').select()};
+    $('#dOk').onclick=async()=>{if($('#pin2').value.trim()!==pin){toast('PINs do not match');return}
+      $('#ov').classList.add('hide');
+      try{await db.collection('d').doc(key).collection('config').doc('main').set({basis:'month',created:todayStr});unlockWith(key)}
+      catch(er){status('Could not create the register: '+er.message,true)}};
+  }catch(er){status(er&&er.code==='permission-denied'?'The database refused access. Check the Firestore rules.':'Could not check the PIN: '+(er&&er.message),true)}
+  finally{btn.disabled=false;btn.textContent='Unlock'}
+});
+$('#lockBtn').onclick=()=>{try{localStorage.removeItem(KEY_STORE)}catch(e){}location.reload()};
 $('#gSave').onclick=()=>{const c=parseCfg($('#gCfg').value);if(!c){toast('Could not read that — paste the whole firebaseConfig block');return}
   try{localStorage.setItem(CFG_KEY,JSON.stringify(c))}catch(e){}location.reload()};
 
@@ -413,7 +443,7 @@ $('#advForm').addEventListener('submit',e=>{e.preventDefault();if(!db)return;con
 $('#advList').addEventListener('click',e=>{const b=e.target.closest('[data-dadv]');if(!b)return;const x=S.adv.find(a=>a.id===b.dataset.dadv);
   ask(`<h2 style="font-size:20px">Delete this advance?</h2><p style="margin:0">${rs(+x.amount||0)} on ${esc(x.date.split('-').reverse().join('/'))}</p>`,()=>col('adv').doc(x.id).delete(),'Delete')});
 
-$('#basis').onchange=e=>{S.cfg.basis=e.target.value;db&&db.doc('config/main').set({...S.cfg});render()};
+$('#basis').onchange=e=>{S.cfg.basis=e.target.value;base&&col('config').doc('main').set({...S.cfg});render()};
 $('#cards').addEventListener('change',e=>{const i=e.target.closest('[data-pf]');if(!i)return;savePay(i.dataset.s,{[i.dataset.pf]:Math.max(0,Math.round(+i.value||0))});render()});
 $('#cards').addEventListener('click',e=>{const p=e.target.closest('[data-paid]'),sl=e.target.closest('[data-slip]');
   if(p){const sid=p.dataset.paid,cur=S.pay[sid]||{};savePay(sid,cur.paid?{paid:false,paidOn:''}:{paid:true,paidOn:todayStr});render()}
